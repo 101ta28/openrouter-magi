@@ -26,13 +26,21 @@ function getDecisionColor(decision: Decision): string {
   return "yellow";
 }
 
+function getDecisionBadge(decision: Decision): { fg: string; bg: string } {
+  if (decision === "YES") return { fg: "black", bg: "green" };
+  if (decision === "NO") return { fg: "white", bg: "red" };
+  return { fg: "black", bg: "yellow" };
+}
+
 export function MagiPanel({ panel, compact = false }: MagiPanelProps) {
   const result = panel.result?.output;
+  const decisionColor = result ? getDecisionColor(result.decision) : undefined;
+  const decisionBadge = result ? getDecisionBadge(result.decision) : undefined;
 
   return (
     <Box
       borderStyle="round"
-      borderColor={getStateColor(panel.state)}
+      borderColor={decisionColor ?? getStateColor(panel.state)}
       flexDirection="column"
       paddingX={1}
       width={compact ? undefined : "33%"}
@@ -44,7 +52,7 @@ export function MagiPanel({ panel, compact = false }: MagiPanelProps) {
       <Text bold>
         {panel.cfg.name} ({panel.cfg.model})
       </Text>
-      <Text color={getStateColor(panel.state)}>state: {panel.state}</Text>
+      <Text color={decisionColor ?? getStateColor(panel.state)}>state: {panel.state}</Text>
 
       <Text>
         logs: {panel.logs.length > 0 ? "" : "(none)"}
@@ -64,7 +72,12 @@ export function MagiPanel({ panel, compact = false }: MagiPanelProps) {
 
       {result && (
         <>
-          <Text color={getDecisionColor(result.decision)}>decision: {result.decision}</Text>
+          <Text>
+            decision:{" "}
+            <Text color={decisionBadge?.fg} backgroundColor={decisionBadge?.bg}>
+              {" "}{result.decision}{" "}
+            </Text>
+          </Text>
           <Text>confidence: {result.confidence.toFixed(2)}</Text>
           <Text>rationale: {result.rationale}</Text>
           {result.conditions.length > 0 && <Text>conditions: {result.conditions.join(" / ")}</Text>}

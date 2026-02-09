@@ -11,7 +11,8 @@ function buildCommonRule(outputLanguage: string): string {
     "Return JSON only. Do not output markdown, code fences, or any extra text.",
     "Output schema:",
     '{"decision":"YES|NO|CONDITIONAL","confidence":0..1,"rationale":"<=200 chars","conditions":[],"risks":[],"suggested_next":""}',
-    "If uncertain, choose CONDITIONAL with clear conditions.",
+    "Use CONDITIONAL only when at least one concrete, verifiable blocking condition exists (deadline/metric/prerequisite).",
+    "If conditions are abstract or generic, choose YES or NO instead of CONDITIONAL.",
     "rationale must be concise and practical.",
     `Language rule: rationale, conditions, risks, and suggested_next must be written in ${outputLanguage}.`
   ].join(" ");

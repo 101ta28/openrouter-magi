@@ -30,6 +30,26 @@ function sanitizeStringArray(value: unknown): string[] {
     .slice(0, 8);
 }
 
+function isConcreteCondition(text: string): boolean {
+  if (text.trim().length < 12) {
+    return false;
+  }
+
+  const markerPattern =
+    /(\d|%|日|週|月|年|時間|時|まで|以内|以上|以下|未満|完了|実施|満た|必須|提出|承認|if|when|unless|before|after|by|within|must|require)/i;
+  return markerPattern.test(text);
+}
+
+function hasStrongNegativeSignal(text: string): boolean {
+  const pattern = /(違法|禁止|危険|重大|致命|不可|破綻|事故|漏洩|ハラスメント|abuse|illegal|unsafe|severe|critical|harm|fatal)/i;
+  return pattern.test(text);
+}
+
+function inferBinaryDecision(rationale: string, conditions: string[], risks: string[]): Decision {
+  const combined = [rationale, ...conditions, ...risks].join(" ");
+  return hasStrongNegativeSignal(combined) ? "NO" : "YES";
+}
+
 function extractJsonObject(rawText: string): string {
   const trimmed = rawText.trim();
   if (!trimmed) {
@@ -65,12 +85,26 @@ export function parseMagiDecision(rawText: string): DecisionPayload {
     const jsonText = extractJsonObject(rawText);
     const parsed = JSON.parse(jsonText) as Record<string, unknown>;
 
-    const decision = isDecision(parsed.decision) ? parsed.decision : "CONDITIONAL";
+    let decision: Decision = isDecision(parsed.decision) ? parsed.decision : "CONDITIONAL";
     const confidence = clampConfidence(parsed.confidence);
     const rationale = sanitizeText(parsed.rationale) || "理由の記載が不足しているためCONDITIONALとします";
     const conditions = sanitizeStringArray(parsed.conditions);
     const risks = sanitizeStringArray(parsed.risks);
     const suggestedNext = sanitizeText(parsed.suggested_next, 200);
+    const notes: string[] = [];
+
+    if (!isDecision(parsed.decision)) {
+      notes.push("decision が不正なため CONDITIONAL に補正");
+    }
+
+    if (decision === "CONDITIONAL") {
+      const hasAnyCondition = conditions.length > 0;
+      const hasConcreteCondition = conditions.some((condition) => isConcreteCondition(condition));
+      if (!hasAnyCondition || !hasConcreteCondition) {
+        decision = inferBinaryDecision(rationale, conditions, risks);
+        notes.push("CONDITIONAL の条件が具体性不足のため YES/NO に補正");
+      }
+    }
 
     const normalizedConditions =
       decision === "CONDITIONAL"
@@ -86,7 +120,7 @@ export function parseMagiDecision(rawText: string): DecisionPayload {
       conditions: normalizedConditions,
       risks: risks.length > 0 ? risks : undefined,
       suggested_next: suggestedNext || undefined,
-      note: isDecision(parsed.decision) ? undefined : "decision が不正なため CONDITIONAL に補正"
+      note: notes.length > 0 ? notes.join(" / ") : undefined
     };
   } catch (error) {
     return createFallbackDecision((error as Error).message);
